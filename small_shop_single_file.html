@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>My Small Shop — Single File Website</title>
+  <meta name="description" content="Small selling business — product catalog, cart, and checkout (single-file)." />
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--accent:#0ea5a4;--muted:#6b7280;--bg:#f8fafc}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;line-height:1.4;margin:0;color:#0f172a;background:var(--bg)}
+    .container{max-width:1100px;margin:28px auto;padding:0 20px}
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{height:46px;width:46px;background:linear-gradient(135deg,var(--accent),#06b6d4);border-radius:10px;display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+    nav a{margin-left:16px;color:var(--muted);text-decoration:none}
+    .hero{background:white;border-radius:12px;padding:22px;display:flex;gap:20px;align-items:center}
+    .hero h1{margin:0;font-size:22px}
+    .hero p{margin:6px 0;color:var(--muted)}
+    .search{margin-left:auto;display:flex;gap:8px}
+    input[type=search]{padding:10px 12px;border-radius:10px;border:1px solid #e6edf0;min-width:220px}
+
+    /* product grid */
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;margin-top:20px}
+    .card{background:white;border-radius:12px;padding:12px;box-shadow:0 6px 14px rgba(2,6,23,0.06);display:flex;flex-direction:column}
+    .thumb{height:160px;border-radius:8px;overflow:hidden;margin-bottom:8px}
+    .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .title{font-weight:600;margin:6px 0}
+    .price{font-weight:700;color:var(--accent)}
+    .muted{color:var(--muted);font-size:13px}
+    button{background:var(--accent);border:0;color:white;padding:8px 12px;border-radius:8px;cursor:pointer}
+    .btn-ghost{background:transparent;border:1px solid #e6edf0;color:inherit}
+
+    /* cart */
+    .cart-btn{position:relative}
+    .badge{position:absolute;top:-8px;right:-8px;background:#ef4444;color:white;border-radius:999px;padding:3px 7px;font-size:12px}
+    .cart-panel{position:fixed;right:18px;bottom:18px;width:360px;max-width:92vw;background:white;padding:14px;border-radius:12px;box-shadow:0 18px 45px rgba(2,6,23,0.15)}
+    .cart-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9}
+    .cart-item img{width:56px;height:56px;object-fit:cover;border-radius:8px}
+    .cart-total{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+
+    footer{margin-top:26px;text-align:center;color:var(--muted);font-size:14px;padding:18px}
+
+    /* responsive */
+    @media (max-width:720px){
+      .hero{flex-direction:column;align-items:flex-start}
+      .search{width:100%}
+    }
+
+    /* admin area */
+    .admin{margin-top:20px;background:#fff3;backdrop-filter:blur(6px);padding:12px;border-radius:10px}
+    textarea{width:100%;min-height:120px;border-radius:8px;padding:8px;border:1px solid #e6edf0;font-family:monospace}
+    .small{font-size:13px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">SS</div>
+        <div>
+          <div style="font-weight:700">Simple Shop</div>
+          <div class="small">Handmade goods • Fast shipping</div>
+        </div>
+      </div>
+      <nav>
+        <a href="#products">Products</a>
+        <a href="#contact">Contact</a>
+        <a href="#admin">Admin</a>
+        <button id="openCart" class="cart-btn" aria-label="Open cart">Cart <span id="cartCount" class="badge" style="display:none">0</span></button>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div>
+        <h1>Welcome to your one-file store</h1>
+        <p>Simple, clean product catalog with local cart + order email. No backend required — customize products in the Admin area below.</p>
+      </div>
+      <div class="search">
+        <input id="search" type="search" placeholder="Search products or type" />
+        <select id="sort">
+          <option value="default">Sort: Featured</option>
+          <option value="price-asc">Price ↑</option>
+          <option value="price-desc">Price ↓</option>
+        </select>
+      </div>
+    </section>
+
+    <main>
+      <section id="products" class="grid" aria-live="polite"></section>
+
+      <!-- cart panel (hidden until opened) -->
+      <div id="cartPanel" class="cart-panel" style="display:none">
+        <h3>Your cart</h3>
+        <div id="cartItems"></div>
+        <div class="cart-total">
+          <div class="muted">Total</div>
+          <div id="cartTotal" style="font-weight:700">$0.00</div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button id="checkout">Checkout</button>
+          <button id="clearCart" class="btn-ghost">Clear</button>
+        </div>
+      </div>
+
+      <!-- contact / checkout form modal (simple mailto fallback) -->
+      <div id="checkoutModal" style="display:none;background:white;padding:16px;border-radius:12px;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 18px 45px rgba(2,6,23,0.15);width:420px;max-width:94vw">
+        <h3>Complete your order</h3>
+        <p class="small">We will create an email with your order. You can copy it or send directly from your mail app.</p>
+        <label class="small">Full name</label>
+        <input id="buyerName" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e6edf0;margin-bottom:8px" />
+        <label class="small">Email</label>
+        <input id="buyerEmail" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e6edf0;margin-bottom:8px" />
+        <label class="small">Additional notes</label>
+        <textarea id="buyerNotes" style="width:100%;min-height:80px;border-radius:8px;border:1px solid #e6edf0"></textarea>
+        <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end">
+          <button id="sendOrder">Send Order</button>
+          <button id="cancelCheckout" class="btn-ghost">Cancel</button>
+        </div>
+      </div>
+
+      <section id="admin" class="admin">
+        <strong>Admin — edit products</strong>
+        <p class="small">Edit the JSON below to add/remove products. Each product needs: id, title, price (number), img (url), description.</p>
+        <textarea id="productJson">[
+  {
+    "id": "p1",
+    "title": "Handmade Ceramic Mug",
+    "price": 18.5,
+    "img": "https://images.unsplash.com/photo-1517686469429-8a9f0b7eba69?w=800&q=60",
+    "description": "Stoneware mug, 350ml, dishwasher safe."
+  },
+  {
+    "id": "p2",
+    "title": "Organic Cotton Tote Bag",
+    "price": 12.0,
+    "img": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&q=60",
+    "description": "Roomy tote for market runs."
+  },
+  {
+    "id": "p3",
+    "title": "Soy Wax Candle — Lavender",
+    "price": 14.75,
+    "img": "https://images.unsplash.com/photo-1509223197845-458d87318791?w=800&q=60",
+    "description": "Approx 40 hours burn time."
+  }
+]</textarea>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="loadProducts">Load Products</button>
+          <button id="downloadJson" class="btn-ghost">Download JSON</button>
+        </div>
+        <p class="small" style="margin-top:10px">Tip: Replace images with your own image URLs. To use a proper payment gateway, wire up Stripe/PayPal on a real server or use their hosted buttons.</p>
+      </section>
+
+      <section id="contact" style="margin-top:18px;background:white;padding:14px;border-radius:10px">
+        <h3>Contact</h3>
+        <p>Email us at <a href="mailto:orders@example.com">orders@example.com</a> or use the checkout button to generate an order email.</p>
+      </section>
+
+    </main>
+
+    <footer>
+      © <span id="year"></span> Simple Shop — Built in one file. Need customizations? Edit the Admin JSON or ask me.
+    </footer>
+  </div>
+
+  <script>
+    // Basic single-file shop script
+    const $ = id => document.getElementById(id)
+    let products = []
+    const LS_KEY = 'simple-shop-cart-v1'
+
+    function formatMoney(n){return '$'+Number(n).toFixed(2)}
+
+    function loadProductsFromTextarea(){
+      try{
+        const parsed = JSON.parse($('productJson').value)
+        if(!Array.isArray(parsed)) throw new Error('JSON must be an array')
+        products = parsed.map(p=>({...p, price: Number(p.price)}))
+        renderProducts()
+        alert('Products loaded — ' + products.length + ' items')
+      }catch(e){alert('Invalid JSON: '+e.message)}
+    }
+
+    function renderProducts(filterText='', sort='default'){
+      const container = $('products')
+      container.innerHTML=''
+      let list = products.slice()
+      if(filterText) list = list.filter(p=> (p.title + ' ' + (p.description||'')).toLowerCase().includes(filterText.toLowerCase()))
+      if(sort==='price-asc') list.sort((a,b)=>a.price-b.price)
+      if(sort==='price-desc') list.sort((a,b)=>b.price-a.price)
+      list.forEach(p=>{
+        const card = document.createElement('article')
+        card.className='card'
+        card.innerHTML = `
+          <div class="thumb"><img loading="lazy" src="${p.img}" alt="${p.title}"/></div>
+          <div style="flex:1">
+            <div class="title">${p.title}</div>
+            <div class="muted">${p.description||''}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            <div class="price">${formatMoney(p.price)}</div>
+            <button data-id="${p.id}" class="addBtn">Add</button>
+          </div>
+        `
+        container.appendChild(card)
+      })
+      attachAddButtons()
+    }
+
+    function attachAddButtons(){
+      document.querySelectorAll('.addBtn').forEach(btn=>btn.onclick=()=>{
+        addToCart(btn.dataset.id)
+      })
+    }
+
+    function getCart(){
+      try{return JSON.parse(localStorage.getItem(LS_KEY))||{}}
+      catch{return {}}
+    }
+    function saveCart(c){localStorage.setItem(LS_KEY,JSON.stringify(c));renderCartCount()}
+
+    function addToCart(id){
+      const prod = products.find(p=>p.id===id)
+      if(!prod) return alert('Product not found')
+      const cart = getCart()
+      cart[id] = (cart[id]||0) + 1
+      saveCart(cart)
+      flashAdded(prod.title)
+    }
+
+    function flashAdded(title){
+      const btn = document.createElement('div')
+      btn.textContent = 'Added: ' + title
+      Object.assign(btn.style,{position:'fixed',left:'50%',top:'18px',transform:'translateX(-50%)',background:'#111',color:'#fff',padding:'8px 12px',borderRadius:'8px',zIndex:9999})
+      document.body.appendChild(btn)
+      setTimeout(()=>btn.remove(),1400)
+    }
+
+    function renderCartCount(){
+      const c = getCart(); let total=0; for(const k in c) total+=c[k]
+      const el = $('cartCount')
+      if(total>0){el.style.display='inline-block';el.textContent=total}else el.style.display='none'
+    }
+
+    function openCart(){
+      const panel = $('cartPanel'); panel.style.display='block'
+      renderCartItems()
+    }
+    function closeCart(){ $('cartPanel').style.display='none' }
+
+    function renderCartItems(){
+      const container = $('cartItems'); container.innerHTML=''
+      const cart = getCart(); let total=0
+      for(const id in cart){
+        const qty = cart[id]
+        const p = products.find(x=>x.id===id)
+        if(!p) continue
+        const row = document.createElement('div'); row.className='cart-item'
+        row.innerHTML = `
+          <img src="${p.img}" alt="${p.title}"/>
+          <div style="flex:1">
+            <div style="font-weight:600">${p.title}</div>
+            <div class="small">${formatMoney(p.price)} × ${qty}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button data-id="${id}" class="inc">+</button>
+            <button data-id="${id}" class="dec btn-ghost">-</button>
+          </div>
+        `
+        container.appendChild(row)
+        total += p.price * qty
+      }
+      $('cartTotal').textContent = formatMoney(total)
+
+      // attach inc/dec
+      container.querySelectorAll('.inc').forEach(b=>b.onclick=()=>{changeQty(b.dataset.id,1)})
+      container.querySelectorAll('.dec').forEach(b=>b.onclick=()=>{changeQty(b.dataset.id,-1)})
+    }
+
+    function changeQty(id, delta){
+      const cart = getCart()
+      if(!cart[id]) return
+      cart[id] += delta
+      if(cart[id] <= 0) delete cart[id]
+      saveCart(cart)
+      renderCartItems()
+    }
+
+    function clearCart(){ if(confirm('Clear cart?')){localStorage.removeItem(LS_KEY);renderCartItems();renderCartCount()} }
+
+    function downloadJSON(){
+      const blob = new Blob([$('productJson').value],{type:'application/json'})
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a'); a.href=url; a.download='products.json'; a.click(); URL.revokeObjectURL(url)
+    }
+
+    function openCheckoutModal(){
+      const cart = getCart(); if(Object.keys(cart).length===0) return alert('Your cart is empty')
+      $('checkoutModal').style.display='block'
+    }
+    function closeCheckoutModal(){ $('checkoutModal').style.display='none' }
+
+    function sendOrderEmail(){
+      const name = $('buyerName').value || 'Customer'
+      const email = $('buyerEmail').value || ''
+      const notes = $('buyerNotes').value || ''
+      const cart = getCart(); if(Object.keys(cart).length===0) return alert('Cart empty')
+      let body = `Order from: ${name}%0D%0AEmail: ${email}%0D%0ANotes: ${notes}%0D%0A%0D%0AItems:%0D%0A`
+      let total=0
+      for(const id in cart){const p = products.find(x=>x.id===id); if(!p) continue; body += `${p.title} — ${cart[id]} x ${formatMoney(p.price)}%0D%0A`; total += p.price*cart[id]}
+      body += `%0D%0ATotal: ${formatMoney(total)}%0D%0A%0D%0AThank you!`
+      // mailto
+      const mailto = `mailto:orders@example.com?subject=${encodeURIComponent('New order from '+name)}&body=${body}`
+      window.location.href = mailto
+      // Optionally clear cart after creating mail
+      localStorage.removeItem(LS_KEY); renderCartCount(); closeCheckoutModal(); closeCart()
+    }
+
+    // events
+    $('openCart').addEventListener('click', ()=>{ const panel = $('cartPanel'); panel.style.display = panel.style.display==='block' ? 'none' : 'block'; renderCartItems() })
+    $('clearCart').addEventListener('click', clearCart)
+    $('loadProducts').addEventListener('click', loadProductsFromTextarea)
+    $('downloadJson').addEventListener('click', downloadJSON)
+    $('search').addEventListener('input', e=>renderProducts(e.target.value, $('sort').value))
+    $('sort').addEventListener('change', e=>renderProducts($('search').value, e.target.value))
+    $('checkout').addEventListener('click', openCheckoutModal)
+    $('cancelCheckout').addEventListener('click', closeCheckoutModal)
+    $('sendOrder').addEventListener('click', sendOrderEmail)
+
+    // initial load
+    window.addEventListener('DOMContentLoaded', ()=>{
+      $('year').textContent = new Date().getFullYear()
+      loadProductsFromTextarea()
+      renderCartCount()
+    })
+  </script>
+</body>
+</html>
